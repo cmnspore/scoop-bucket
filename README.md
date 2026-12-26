@@ -1,4 +1,4 @@
-# Code Mycelial Network (CMN)
+# Content Mycelial Network (CMN)
 
 A sovereign-first protocol for code distribution and evolution tracking. Domains publish signed, hash-verified packages — no central registry.
 
@@ -16,5 +16,5 @@ Then run one complete 64-bit Windows install command from the table.
 
 | Manifest | Version | Install command | Description |
 |---|---|---|---|
-| [hypha](bucket/hypha.json) | 0.5.2 | `scoop install cmnspore/hypha` | The reference CMN client CLI — release spores, query synapses, resolve bonds, and manage your local mycelium. |
-| [synapse](bucket/synapse.json) | 0.3.2 | `scoop install cmnspore/synapse` | The reference CMN indexer — ingests signed manifests, indexes spores and myceliums, serves discovery queries, and syncs across instances via Nostr. |
+| [hypha](bucket/hypha.json) | 0.6.0 | `scoop install cmnspore/hypha` | The reference CMN client CLI — release spores, query synapses, resolve bonds, and manage your local mycelium. |
+| [synapse](bucket/synapse.json) | 0.4.0 | `scoop install cmnspore/synapse` | The reference CMN indexer — ingests signed manifests, indexes spores and myceliums, serves discovery queries, and syncs across instances via Nostr. |
