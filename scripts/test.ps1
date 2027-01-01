@@ -1,8 +1,28 @@
-param(
-    [ValidateSet("Static", "Install", "All")]
-    [string]$Mode = "All",
-    [string]$Manifest = ""
-)
+# Gate of the published Scoop bucket. Static checks are offline; Install lets CI
+# exercise Scoop itself. Checks throw; the end of this file turns what was thrown
+# into the one error event.
+$AfdataCommand = if ($env:AFDATA_BIN) { $env:AFDATA_BIN } else { "afdata" }
+. ([scriptblock]::Create((& $AfdataCommand shell powershell | Out-String)))
+
+$Resolved = Resolve-AfdataArgs -SpecFormat yaml -Argv $args -Spec @'
+name: scripts/test.ps1
+about: Check the bucket manifests, and install them the way a user does
+args:
+  - id: test_mode
+    positional: true
+    value_name: MODE
+    type: enum
+    values: [Static, Install, All]
+    default: All
+    about: Test mode; Static is offline
+  - id: manifest
+    option: --manifest
+    value_name: PATH
+    default: ""
+    about: Check only this manifest, as bucket/NAME.json
+'@
+$Mode = $Resolved.Values.test_mode
+$Manifest = $Resolved.Values.manifest
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
@@ -22,7 +42,6 @@ function Get-Organization {
     }
     return $Organizations[0]
 }
-$Organization = Get-Organization
 
 function Get-Manifests {
     if ($Manifest) {
@@ -185,7 +204,7 @@ function Test-Install {
                     }
                 }
                 foreach ($Failure in $PackageCleanupFailures) {
-                    Write-Error -ErrorRecord $Failure -ErrorAction Continue
+                    Write-AfdataLog error "Package cleanup failed" --field reason "--text=$($Failure.Exception.Message)"
                 }
             }
             if ($PackageFailure) {
@@ -213,14 +232,17 @@ function Test-Install {
         }
         try {
             if ($TempRootCreated -and (Test-Path -LiteralPath $TempRoot)) {
-                Remove-Item -LiteralPath $TempRoot -Recurse -Force
+                & $AfdataCommand file remove $TempRoot --under-tmp | Out-Null
+                if ($LASTEXITCODE -ne 0) {
+                    throw "Temporary directory cleanup failed with exit $LASTEXITCODE"
+                }
             }
         }
         catch {
             $CleanupFailures += $_
         }
         foreach ($Failure in $CleanupFailures) {
-            Write-Error -ErrorRecord $Failure -ErrorAction Continue
+            Write-AfdataLog error "Cleanup failed" --field reason "--text=$($Failure.Exception.Message)"
         }
     }
     if ($PrimaryFailure) {
@@ -231,8 +253,19 @@ function Test-Install {
     }
 }
 
-switch ($Mode) {
-    "Static" { Test-Static }
-    "Install" { Test-Install }
-    "All" { Test-Static; Test-Install }
+$GateFailure = $null
+try {
+    $Organization = Get-Organization
+    switch ($Mode) {
+        "Static" { Test-Static }
+        "Install" { Test-Install }
+        "All" { Test-Static; Test-Install }
+    }
 }
+catch {
+    $GateFailure = $_.Exception.Message
+}
+if ($GateFailure) {
+    Write-AfdataError scoop_gate_failed $GateFailure --field mode "--text=$Mode"
+}
+Write-AfdataResult "Scoop bucket checks passed"

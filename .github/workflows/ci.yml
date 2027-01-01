@@ -19,6 +19,28 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           persist-credentials: false
+      - name: Install afdata
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            Windows-X64) AFDATA_TARGET=x86_64-pc-windows-msvc.zip EXPECTED=3a0ad36a0880c899886386d2a29c1bbc568225938c684fcf1b4a1f0eda566faa ;;
+          esac
+          PACKAGE="afdata-v1.0.0-$AFDATA_TARGET"
+          DEST="${RUNNER_TEMP//\\//}/afdata"
+          mkdir -p "$DEST"
+          curl -fsSL --retry 5 --retry-all-errors -o "$DEST/$PACKAGE" \
+            "https://github.com/agentfirstkit/agent-first-data/releases/download/v1.0.0/$PACKAGE"
+          if command -v sha256sum >/dev/null 2>&1; then
+            ACTUAL="$(sha256sum "$DEST/$PACKAGE" | awk '{print $1}')"
+          else
+            ACTUAL="$(shasum -a 256 "$DEST/$PACKAGE" | awk '{print $1}')"
+          fi
+          [ "$ACTUAL" = "$EXPECTED" ] || { echo "afdata archive has the wrong SHA-256: $ACTUAL" >&2; exit 1; }
+          case "$PACKAGE" in
+            *.zip) 7z x -y -o"$DEST" "$DEST/$PACKAGE" >/dev/null; cygpath -w "$DEST" >> "$GITHUB_PATH" ;;
+            *) tar -xzf "$DEST/$PACKAGE" -C "$DEST"; echo "$DEST" >> "$GITHUB_PATH" ;;
+          esac
       - shell: pwsh
         run: ./scripts/test.ps1 Static
 
@@ -42,5 +64,27 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $false
           & "$env:RUNNER_TEMP/scoop-install/install.ps1" -RunAsAdmin
           "$env:USERPROFILE/scoop/shims" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Install afdata
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            Windows-X64) AFDATA_TARGET=x86_64-pc-windows-msvc.zip EXPECTED=3a0ad36a0880c899886386d2a29c1bbc568225938c684fcf1b4a1f0eda566faa ;;
+          esac
+          PACKAGE="afdata-v1.0.0-$AFDATA_TARGET"
+          DEST="${RUNNER_TEMP//\\//}/afdata"
+          mkdir -p "$DEST"
+          curl -fsSL --retry 5 --retry-all-errors -o "$DEST/$PACKAGE" \
+            "https://github.com/agentfirstkit/agent-first-data/releases/download/v1.0.0/$PACKAGE"
+          if command -v sha256sum >/dev/null 2>&1; then
+            ACTUAL="$(sha256sum "$DEST/$PACKAGE" | awk '{print $1}')"
+          else
+            ACTUAL="$(shasum -a 256 "$DEST/$PACKAGE" | awk '{print $1}')"
+          fi
+          [ "$ACTUAL" = "$EXPECTED" ] || { echo "afdata archive has the wrong SHA-256: $ACTUAL" >&2; exit 1; }
+          case "$PACKAGE" in
+            *.zip) 7z x -y -o"$DEST" "$DEST/$PACKAGE" >/dev/null; cygpath -w "$DEST" >> "$GITHUB_PATH" ;;
+            *) tar -xzf "$DEST/$PACKAGE" -C "$DEST"; echo "$DEST" >> "$GITHUB_PATH" ;;
+          esac
       - shell: pwsh
-        run: ./scripts/test.ps1 All -Manifest "bucket/${{ matrix.manifest }}.json"
+        run: ./scripts/test.ps1 All --manifest "bucket/${{ matrix.manifest }}.json"
